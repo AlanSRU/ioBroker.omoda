@@ -5,7 +5,8 @@
  *   - taskId cache/TTL + one re-mint retry on A00089/A00546/A00567
  *   - PIN ANTI-LOCKOUT: stop after N wrong checkPassword within a window (a wrong command PIN
  *     can lock the Chery account) — never guess the PIN
- *   - command QUEUE: the car runs one command at a time (A00082), so sends are serialized
+ *   - command QUEUE: the car runs one command at a time (A00082), so sends are serialized, and
+ *     after a successful send the next one waits for the car's MQTT confirmation (max 15 s)
  *
  * ⚠️ Every send() with a valid taskId ACTS on the car — only invoke on explicit user intent.
  */
@@ -191,7 +192,14 @@ const NOT_PIN_CODES = new Set(['000000', 'A00079', 'A00082', 'A07312', 'A07900',
 const TASKID_TTL_MS = 600 * 1000;
 const PIN_FAIL_MAX = 2;
 const PIN_FAIL_WINDOW_MS = 600 * 1000;
+/** Pause after a REFUSED command (no confirmation will come). */
 const SETTLE_MS = 5 * 1000;
+/**
+ * Max pause after a successful command while waiting for the car's confirmation push. Upstream
+ * (a316a23) measured confirmations at 8-14 s for comfort commands; a fixed 5 s always ran out
+ * first, so the next queued command hit a still-busy car (A00082).
+ */
+const SETTLE_MAX_MS = 15 * 1000;
 
 export interface CommandConfig {
     vin: string;
@@ -206,6 +214,7 @@ export class CommandRunner {
     } = { tid: null, ts: 0 };
     private pinFail = { n: 0, ts: 0 };
     private queue: Promise<unknown> = Promise.resolve();
+    private confirmWaiters: Array<() => void> = [];
 
     constructor(
         private readonly client: OmodaClient,
@@ -214,6 +223,29 @@ export class CommandRunner {
         /** Framework-managed delay (adapter.delay) so the settle pause is tracked/cancellable. */
         private readonly delay: (ms: number) => Promise<void>,
     ) {}
+
+    /** Called for every command-confirmation push: the car is free for the next command. */
+    confirmationReceived(): void {
+        const waiters = this.confirmWaiters;
+        this.confirmWaiters = [];
+        waiters.forEach(w => w());
+    }
+
+    /**
+     * Hold the queue until the car confirms a command, or SETTLE_MAX_MS. Only confirmations
+     * arriving from now on count (upstream anchors the same way): telemetry does not, since an
+     * awake car pushes it every few seconds whatever it is busy with.
+     */
+    private settleAfterSuccess(): Promise<void> {
+        return new Promise(resolve => {
+            const finish = (): void => {
+                this.confirmWaiters = this.confirmWaiters.filter(w => w !== finish);
+                resolve();
+            };
+            this.confirmWaiters.push(finish);
+            void this.delay(SETTLE_MAX_MS).then(finish, finish);
+        });
+    }
 
     invalidateTaskId(): void {
         this.taskId = { tid: null, ts: 0 };
@@ -296,10 +328,11 @@ export class CommandRunner {
             () => this.sendInner(cmdKey, params),
             () => this.sendInner(cmdKey, params), // run even if a previous queued command failed
         );
-        // Keep the chain alive but swallow its result/errors for the NEXT queued item;
-        // also pause briefly so the car isn't hit while still busy (A00082).
+        // Keep the chain alive but swallow its result/errors for the NEXT queued item, and
+        // don't hit the car while it is still busy (A00082): after a success wait for its
+        // confirmation, after a refusal just pause briefly.
         this.queue = run.then(
-            () => this.delay(SETTLE_MS),
+            () => this.settleAfterSuccess(),
             () => this.delay(SETTLE_MS),
         );
         return run;

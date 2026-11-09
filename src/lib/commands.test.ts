@@ -223,6 +223,82 @@ describe('commands/CommandRunner', () => {
             expect(checkPwCount(fc)).to.equal(0);
         }
     });
+
+    describe('queue settle', () => {
+        /** A delay that only resolves when the test says so; records the requested durations. */
+        function manualDelay(): { delay: (ms: number) => Promise<void>; calls: number[]; fire: () => void } {
+            const calls: number[] = [];
+            const pending: Array<() => void> = [];
+            return {
+                calls,
+                delay: ms => {
+                    calls.push(ms);
+                    return new Promise<void>(res => pending.push(res));
+                },
+                fire: () => pending.splice(0).forEach(f => f()),
+            };
+        }
+        const tick = (): Promise<void> => new Promise(res => setImmediate(res));
+
+        function setup(): { fc: FakeClient; r: CommandRunner; d: ReturnType<typeof manualDelay> } {
+            const fc = new FakeClient();
+            fc.checkPasswordQueue = [{ data: { taskId: 'T1' } }];
+            const d = manualDelay();
+            const r = new CommandRunner(
+                fc as unknown as OmodaClient,
+                { vin: 'VIN1', pin: '1234', channelId: '1' },
+                noopLog,
+                d.delay,
+            );
+            return { fc, r, d };
+        }
+
+        it('holds the next command until the car confirms the previous one', async () => {
+            const { fc, r, d } = setup();
+            await r.send('blocca');
+            const second = r.send('sblocca');
+            await tick();
+            expect(fc.tspCalls).to.have.length(1); // still waiting for the confirmation
+            expect(d.calls).to.deep.equal([15000]);
+            r.confirmationReceived();
+            await second;
+            expect(fc.tspCalls).to.have.length(2);
+        });
+
+        it('releases the queue after 15 s when no confirmation arrives', async () => {
+            const { fc, r, d } = setup();
+            await r.send('blocca');
+            const second = r.send('sblocca');
+            await tick();
+            expect(fc.tspCalls).to.have.length(1);
+            d.fire();
+            await second;
+            expect(fc.tspCalls).to.have.length(2);
+        });
+
+        it('ignores a confirmation that arrived before the send finished', async () => {
+            const { fc, r } = setup();
+            r.confirmationReceived(); // stale: belongs to some earlier command
+            await r.send('blocca');
+            const second = r.send('sblocca');
+            await tick();
+            expect(fc.tspCalls).to.have.length(1);
+            r.confirmationReceived();
+            await second;
+        });
+
+        it('pauses only 5 s after a refused command (no confirmation will come)', async () => {
+            const { fc, r, d } = setup();
+            fc.tspQueue = [{ status: 200, code: 'A00082', json: {} }];
+            await r.send('blocca').catch(() => undefined);
+            const second = r.send('sblocca');
+            await tick();
+            expect(d.calls).to.deep.equal([5000]);
+            d.fire();
+            await second;
+            expect(fc.tspCalls).to.have.length(2);
+        });
+    });
 });
 
 describe('commands/schedulePlanParams', () => {

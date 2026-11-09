@@ -289,6 +289,7 @@ export class VehicleController {
     }
 
     private applyConfirmation(data: Record<string, unknown>): void {
+        this.cmd.confirmationReceived(); // releases the command queue (see CommandRunner.send)
         const result = str(data.result).trim();
         const reason = Array.isArray(data.reason) ? data.reason : [];
         // The backend lists the climate module (modelId 0) in `reason` even on success — a code

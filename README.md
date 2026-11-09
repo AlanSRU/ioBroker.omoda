@@ -107,6 +107,9 @@ integration has since moved to **[chery-connect-ha/omoda9-ha](https://github.com
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (Alan Paris) Two commands sent close together (for example unlock, then climate on) no longer fail with "car busy" (A00082): the next command now waits for the car to confirm the previous one, up to 15 s, instead of a fixed 5 s
+
 ### 0.5.0 (2026-10-13)
 * (Alan Paris) Added scheduled charging: `charging.scheduleStart`, `charging.scheduleDuration` and `commands.chargeSchedule`, so the car charges only in a chosen window, for example on a night tariff. See "Charging control" above
 * (Alan Paris) Added `commands.chargeStart` and `commands.chargeStop` to start or stop charging while the plug is connected. After either one, the car is re-read within about 2 minutes so `charging.state` and `charging.power` follow the change. Not every car allows this; a car that does not refuses with "command not allowed on this car"
