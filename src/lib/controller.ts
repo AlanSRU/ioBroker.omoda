@@ -9,7 +9,7 @@
 import { EP, TIMING } from './constants';
 import { OmodaClient } from './client';
 import { MqttTelemetry } from './telemetry';
-import { clampTemperature, chooseAirDuration } from './climate';
+import { clampTemperature, chooseAirDuration, climateSwitchFromRunning } from './climate';
 import { CommandRunner, CommandError, schedulePlanParams } from './commands';
 import type { SignParams } from './crypto/sign';
 import type { CertSet } from './certs';
@@ -49,6 +49,8 @@ export class VehicleController {
     private followCount = 0;
     private followActive = false;
     private lastWakeMs = 0;
+    /** The last climate command and when it was sent (climateSwitchFromRunning). */
+    private lastClimateCmd?: { on: boolean; at: number };
     private stopped = false;
     private sessionFailures = 0;
     /** Content fingerprint of the last realtime frame; undefined until the first probe. */
@@ -171,6 +173,13 @@ export class VehicleController {
             val = toDistanceUnit(val, this.cfg.distanceUnit);
         }
         void this.adapter.setState(`${this.vehicle.id}.${id}`, { val, ack: true });
+        if (id === 'climate.running' && typeof val === 'boolean') {
+            const c = this.lastClimateCmd;
+            const sw = climateSwitchFromRunning(val, c && { on: c.on, msAgo: Date.now() - c.at });
+            if (sw !== undefined) {
+                void this.adapter.setState(`${this.vehicle.id}.commands.climateOn`, { val: sw, ack: true });
+            }
+        }
     }
 
     private setOnline(connected: boolean): void {
@@ -417,6 +426,7 @@ export class VehicleController {
             const t = clampTemperature(temperatureC, v.climateMinTemp, v.climateMaxTemp);
             params.temperature = t.toFixed(1);
         }
+        this.lastClimateCmd = { on, at: Date.now() };
         return this.cmd.send(on ? 'clima_on' : 'clima_off', params);
     }
 

@@ -1,5 +1,12 @@
 import { expect } from 'chai';
-import { chooseAirDuration, clampTemperature, parseAirDurations, plausibleClimateRange } from './climate';
+import {
+    CLIMATE_COMMAND_GRACE_MS,
+    chooseAirDuration,
+    clampTemperature,
+    climateSwitchFromRunning,
+    parseAirDurations,
+    plausibleClimateRange,
+} from './climate';
 
 describe('climate/parseAirDurations', () => {
     it('parses the comma-separated set, deduplicated and sorted', () => {
@@ -70,5 +77,31 @@ describe('climate/clampTemperature', () => {
     it('leaves the value untouched when the range is unknown', () => {
         expect(clampTemperature(35, undefined, undefined)).to.equal(35);
         expect(clampTemperature(10, 16, undefined)).to.equal(10);
+    });
+});
+
+describe('climate/climateSwitchFromRunning', () => {
+    const G = CLIMATE_COMMAND_GRACE_MS;
+
+    it('follows the car when no command was sent', () => {
+        expect(climateSwitchFromRunning(true, undefined)).to.equal(true);
+        expect(climateSwitchFromRunning(false, undefined)).to.equal(false);
+    });
+
+    it('follows the car when the report agrees with the last command', () => {
+        expect(climateSwitchFromRunning(true, { on: true, msAgo: 1000 })).to.equal(true);
+        expect(climateSwitchFromRunning(false, { on: false, msAgo: 1000 })).to.equal(false);
+    });
+
+    it('leaves the switch alone while the car may still be acting on a command', () => {
+        expect(climateSwitchFromRunning(false, { on: true, msAgo: 0 })).to.equal(undefined);
+        expect(climateSwitchFromRunning(false, { on: true, msAgo: G - 1 })).to.equal(undefined);
+        expect(climateSwitchFromRunning(true, { on: false, msAgo: 30_000 })).to.equal(undefined);
+    });
+
+    it('follows the car once the grace has passed (run time over, or the car never started)', () => {
+        expect(climateSwitchFromRunning(false, { on: true, msAgo: G })).to.equal(false);
+        expect(climateSwitchFromRunning(false, { on: true, msAgo: 20 * 60_000 })).to.equal(false);
+        expect(climateSwitchFromRunning(true, { on: false, msAgo: G })).to.equal(true);
     });
 });

@@ -89,3 +89,25 @@ export function clampTemperature(t: number, min: number | undefined, max: number
     }
     return Math.min(Math.max(t, min), max);
 }
+
+/** How long after a climate command a report that disagrees with it is put down to the car not having acted yet. */
+export const CLIMATE_COMMAND_GRACE_MS = 5 * 60_000;
+
+/**
+ * What commands.climateOn should show after the car reports climate.running. The switch was set by
+ * commands only, so it stayed on after the car stopped by itself (end of its run time) or never
+ * started, while climate.running said off.
+ *
+ * @param running climate.running as just reported
+ * @param last the last climate command: on/off and ms since it was sent (undefined = none)
+ * @returns the switch value to write, or undefined to leave it alone
+ */
+export function climateSwitchFromRunning(
+    running: boolean,
+    last: { on: boolean; msAgo: number } | undefined,
+): boolean | undefined {
+    if (last && last.on !== running && last.msAgo < CLIMATE_COMMAND_GRACE_MS) {
+        return undefined;
+    }
+    return running;
+}

@@ -110,6 +110,7 @@ integration has since moved to **[chery-connect-ha/omoda9-ha](https://github.com
 ### **WORK IN PROGRESS**
 * (Alan Paris) Two commands sent close together (for example unlock, then climate on) no longer fail with "car busy" (A00082): the next command now waits for the car to confirm the previous one, up to 15 s, instead of a fixed 5 s
 * (Alan Paris) Doors, windows, lock, climate, engine and plug states now also update from the regular status read, not only from the car's live messages, so a parked car that sends none still shows them
+* (Alan Paris) `commands.climateOn` now follows `climate.running`: it turns off when the car stops the climate by itself (end of its run time) or never starts it. After a climate command it waits up to 5 minutes for the car to act before following the report again
 
 ### 0.5.0 (2026-10-13)
 * (Alan Paris) Added scheduled charging: `charging.scheduleStart`, `charging.scheduleDuration` and `commands.chargeSchedule`, so the car charges only in a chosen window, for example on a night tariff. See "Charging control" above
