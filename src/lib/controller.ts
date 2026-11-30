@@ -13,16 +13,7 @@ import { clampTemperature, chooseAirDuration } from './climate';
 import { CommandRunner, CommandError, schedulePlanParams } from './commands';
 import type { SignParams } from './crypto/sign';
 import type { CertSet } from './certs';
-import {
-    DISTANCE_IDS,
-    GEO_MAP,
-    MQTT_MAP,
-    RT_MAP,
-    isDegradedFrame,
-    realtimeMayUpdateStatus,
-    totalRange,
-    toDistanceUnit,
-} from './objects';
+import { DISTANCE_IDS, GEO_MAP, MQTT_MAP, RT_MAP, isDegradedFrame, totalRange, toDistanceUnit } from './objects';
 import type { RuntimeConfig, Vehicle } from './types';
 import { CLOCK_KEYS, str, telemetryFingerprint } from './util';
 
@@ -62,8 +53,6 @@ export class VehicleController {
     private sessionFailures = 0;
     /** Content fingerprint of the last realtime frame; undefined until the first probe. */
     private lastFingerprint?: string;
-    /** When the last 5A02 push arrived (ms), 0 = none since start; see realtimeMayUpdateStatus. */
-    private lastPushMs = 0;
 
     constructor(
         private readonly adapter: ioBroker.Adapter,
@@ -226,7 +215,6 @@ export class VehicleController {
 
     private applyFields(fields: Record<string, string>): void {
         this.applyStatus(fields);
-        this.lastPushMs = Date.now();
         // A 5A02 push is the car itself speaking now, never a cloud cache — so it is fresh by
         // definition, unlike the realtime probe (updateFreshness).
         this.set('info.lastUpdate', Date.now());
@@ -270,9 +258,11 @@ export class VehicleController {
                 this.set(target.id, null); // absent = no longer applicable, not "unchanged"
             }
         }
-        // Doors/windows/lock etc. ride along in the 5A02 encoding: the only source for a parked
-        // car, but never from a placeholder frame or one older than the last push.
-        if (realtimeMayUpdateStatus(payload, this.lastPushMs)) {
+        // Doors/windows/lock etc. ride along in the 5A02 encoding (upstream f4bf0cd): the only
+        // source for a parked car. Not from a placeholder frame, whose zeros would read as
+        // "locked". The frame's timestamps can't order it against a push: they lag the content
+        // by days (seen on our car), so a "newer than the last push" check blocked every frame.
+        if (!degraded) {
             this.applyStatus(payload);
         }
         // Total range = electric + petrol range (HA _range_totale); electric-only on a BEV.
