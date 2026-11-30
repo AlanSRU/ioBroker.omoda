@@ -11,6 +11,8 @@ import { VehicleController } from './lib/controller';
 import { solveCaptcha } from './lib/captcha';
 import { availableRegions, decryptRegion, loadStore, type CertSet } from './lib/certs';
 import { ensureObjects } from './lib/objects';
+import { MqttTelemetry, routePush } from './lib/telemetry';
+import { TIMING } from './lib/constants';
 import type { RuntimeConfig } from './lib/types';
 import { clamp, mask, str } from './lib/util';
 
@@ -35,6 +37,8 @@ class Omoda extends utils.Adapter {
     private tokens!: TokenStore;
     private runtimeCfg!: RuntimeConfig;
     private controllers = new Map<string, VehicleController>();
+    /** The account's one car-MQTT connection, shared by every vehicle (see telemetry.ts). */
+    private mqtt: MqttTelemetry | null = null;
     private starting = false;
     private unloaded = false;
 
@@ -156,9 +160,9 @@ class Omoda extends utils.Adapter {
                 // can take the full 25s axios timeout) and confirmOtp launches it un-awaited, so
                 // the instance can be stopped or restarted underneath us. onUnload has already
                 // cleared this.controllers, so without the guard we would build a NEW controller
-                // and open a real MQTT session that nothing would ever close — under compact:true
-                // the host process survives, and that orphan then fights the restarted instance
-                // for the same clientId in a permanent reconnect flap.
+                // whose timers nothing would ever stop, and then open a real MQTT session for it —
+                // under compact:true the host process survives, and that orphan then fights the
+                // restarted instance for the same clientId in a permanent reconnect flap.
                 if (this.unloaded) {
                     return;
                 }
@@ -170,15 +174,19 @@ class Omoda extends utils.Adapter {
                 }
                 let ctrl = this.controllers.get(v.id);
                 if (!ctrl) {
-                    ctrl = new VehicleController(this, this.client, this.runtimeCfg, v, certs);
+                    ctrl = new VehicleController(this, this.client, this.runtimeCfg, v);
                     this.controllers.set(v.id, ctrl);
                 }
-                await ctrl.start(tUserId);
+                ctrl.start();
                 void this.setState(`${v.id}.info.sessionStatus`, { val: 'Session active', ack: true });
             }
+            // Re-login: replace the previous connection (the tUserId may have changed).
+            await this.mqtt?.close();
+            this.mqtt = null;
             if (this.unloaded) {
                 return;
             }
+            this.openMqtt(tUserId, certs);
             void this.setState('info.connection', true, true);
             this.log.info(`Started ${vehicles.length} vehicle(s): ${vehicles.map(v => mask(v.vin)).join(', ')}`);
         } catch (e) {
@@ -186,6 +194,39 @@ class Omoda extends utils.Adapter {
         } finally {
             this.starting = false;
         }
+    }
+
+    /**
+     * One MQTT connection for the account: its clientId and topic are account-level, so one per
+     * vehicle made the broker drop each in turn and wrote one car's pushes to another.
+     *
+     * @param tuserId from the successful bffLogin
+     * @param certs the region's client certificates
+     */
+    private openMqtt(tuserId: string, certs: CertSet): void {
+        const byVin = new Map([...this.controllers.values()].map(c => [c.vin.trim().toUpperCase(), c]));
+        this.mqtt = new MqttTelemetry(
+            {
+                host: this.runtimeCfg.mqttHost,
+                port: this.runtimeCfg.mqttPort,
+                channelId: this.runtimeCfg.channelId,
+                tuserId,
+                certs,
+                awakeWindowSec: TIMING.awakeWindowSec,
+                setTimer: (cb, ms) => this.setTimeout(cb, ms),
+                clearTimer: t => {
+                    if (t) {
+                        this.clearTimeout(t);
+                    }
+                },
+            },
+            this.log,
+            {
+                forPush: vin => routePush(vin, byVin)?.telemetry,
+                onConnected: c => byVin.forEach(ctrl => ctrl.setOnline(c)),
+            },
+        );
+        this.mqtt.connect();
     }
 
     /**
@@ -380,8 +421,10 @@ class Omoda extends utils.Adapter {
             // controllers behind us (see the guards in startVehicles).
             this.unloaded = true;
             try {
-                await Promise.all([...this.controllers.values()].map(c => c.stop()));
+                this.controllers.forEach(c => c.stop());
                 this.controllers.clear();
+                await this.mqtt?.close();
+                this.mqtt = null;
                 void this.setState('info.connection', false, true);
             } catch (e) {
                 this.log.debug(`unload error: ${(e as Error).message}`);

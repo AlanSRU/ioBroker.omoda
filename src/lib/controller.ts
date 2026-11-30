@@ -8,11 +8,10 @@
  */
 import { EP, TIMING } from './constants';
 import { OmodaClient } from './client';
-import { MqttTelemetry } from './telemetry';
+import type { TelemetryHandlers } from './telemetry';
 import { clampTemperature, chooseAirDuration, climateSwitchFromRunning } from './climate';
 import { CommandRunner, CommandError, schedulePlanParams } from './commands';
 import type { SignParams } from './crypto/sign';
-import type { CertSet } from './certs';
 import { DISTANCE_IDS, GEO_MAP, MQTT_MAP, RT_MAP, isDegradedFrame, totalRange, toDistanceUnit } from './objects';
 import type { RuntimeConfig, Vehicle } from './types';
 import { CLOCK_KEYS, str, telemetryFingerprint } from './util';
@@ -41,7 +40,6 @@ function fieldOn(v: unknown): boolean {
 }
 
 export class VehicleController {
-    private mqtt: MqttTelemetry | null = null;
     private readonly cmd: CommandRunner;
     private keepaliveTimer?: ioBroker.Interval;
     private normalTimer?: ioBroker.Interval;
@@ -61,7 +59,6 @@ export class VehicleController {
         private readonly client: OmodaClient,
         private readonly cfg: RuntimeConfig,
         private readonly vehicle: Vehicle,
-        private readonly certs: CertSet,
     ) {
         this.cmd = new CommandRunner(
             client,
@@ -81,44 +78,23 @@ export class VehicleController {
         return this.vehicle.id;
     }
 
-    /**
-     * Start MQTT + initial probe + polling. `tuserId` comes from a successful bffLogin.
-     *
-     * @param tuserId
-     */
-    async start(tuserId: string): Promise<void> {
+    /** What this vehicle does with the MQTT pushes routed to it (the account's MqttTelemetry). */
+    readonly telemetry: TelemetryHandlers = {
+        onFields: f => this.applyFields(f),
+        onGeo: d => this.applyGeo(d),
+        onConfirmation: d => this.applyConfirmation(d),
+        onWake: () => void this.probe().catch(() => undefined),
+    };
+
+    /** Initial probe + polling. MQTT is per account and lives in main.ts. */
+    start(): void {
         // Idempotent: a re-login (confirmOtp after controllers already exist) calls start()
-        // again — tear down the previous MQTT client + timers first, or they leak.
-        if (this.mqtt || this.keepaliveTimer || this.normalTimer) {
-            await this.stop();
+        // again — tear down the previous timers first, or they leak.
+        if (this.keepaliveTimer || this.normalTimer) {
+            this.stop();
         }
         this.stopped = false;
         this.sessionFailures = 0;
-        this.mqtt = new MqttTelemetry(
-            {
-                host: this.cfg.mqttHost,
-                port: this.cfg.mqttPort,
-                channelId: this.cfg.channelId,
-                tuserId,
-                certs: this.certs,
-                awakeWindowSec: TIMING.awakeWindowSec,
-                setTimer: (cb, ms) => this.adapter.setTimeout(cb, ms),
-                clearTimer: t => {
-                    if (t) {
-                        this.adapter.clearTimeout(t);
-                    }
-                },
-            },
-            this.adapter.log,
-            {
-                onFields: f => this.applyFields(f),
-                onGeo: d => this.applyGeo(d),
-                onConfirmation: d => this.applyConfirmation(d),
-                onConnected: c => this.setOnline(c),
-                onWake: () => void this.probe().catch(() => undefined),
-            },
-        );
-        this.mqtt.connect();
 
         // Initial read so a parked car shows last-known values at startup.
         void this.probe().catch(e => this.adapter.log.debug(`initial probe failed: ${(e as Error).message}`));
@@ -144,7 +120,7 @@ export class VehicleController {
         }
     }
 
-    async stop(): Promise<void> {
+    stop(): void {
         this.stopped = true;
         for (const t of [this.keepaliveTimer, this.normalTimer]) {
             if (t) {
@@ -153,8 +129,6 @@ export class VehicleController {
         }
         this.keepaliveTimer = this.normalTimer = undefined;
         this.stopFollow();
-        await this.mqtt?.close();
-        this.mqtt = null;
     }
 
     // ── state writers ────────────────────────────────────────────────────────────
@@ -182,7 +156,7 @@ export class VehicleController {
         }
     }
 
-    private setOnline(connected: boolean): void {
+    setOnline(connected: boolean): void {
         this.set('info.online', connected);
     }
 

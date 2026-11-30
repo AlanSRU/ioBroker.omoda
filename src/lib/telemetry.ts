@@ -1,7 +1,8 @@
 /*
  * telemetry.ts — mutual-TLS MQTT connection to the car's EMQX broker (coordinator._connect_car
- * + _on_car_message). One client per VIN/account. Parses the car's pushes and forwards them via
- * callbacks; the controller turns them into ioBroker state writes.
+ * + _on_car_message). ONE client per account: the clientId and topic are account-level, and a
+ * second client with the same clientId makes the broker drop the first (MQTT 3.1.1). Each push is
+ * routed to its vehicle (routePush); that vehicle's controller turns it into state writes.
  *
  *   client_id = "app_<channelId>_<tUserId>"      username = <tUserId>
  *   password  = md5(<tUserId> + CAR_SEED)         topic    = app/<ch>/<tUserId>/account/msgCenter/msg
@@ -23,6 +24,7 @@ const RECONNECT_MAX_MS = 120_000;
 /** A connection has to survive this long to count as healthy and reset the backoff. */
 const RECONNECT_STABLE_MS = 60_000;
 
+/** What one vehicle does with the pushes routed to it. */
 export interface TelemetryHandlers {
     /** Vehicle state fields from a 5A02 (or the state part of a confirmation) push. */
     onFields(fields: Record<string, string>): void;
@@ -30,10 +32,36 @@ export interface TelemetryHandlers {
     onGeo(data: Record<string, unknown>): void;
     /** A command-confirmation push (has `result`/`seq`). */
     onConfirmation(data: Record<string, unknown>): void;
-    /** MQTT connection state changes. */
-    onConnected(connected: boolean): void;
     /** First push after the car was idle (edge) — used to trigger a realtime probe. */
     onWake(): void;
+}
+
+export interface TelemetryRouter {
+    /** The handlers of the vehicle a push is about; undefined = drop the push (see routePush). */
+    forPush(vin: string | undefined): TelemetryHandlers | undefined;
+    /** MQTT connection state changes (the one connection serves every vehicle). */
+    onConnected(connected: boolean): void;
+}
+
+/**
+ * Which vehicle a push belongs to. With a single vehicle on the account it is always that one, as
+ * before, whatever the push carries. With several, the push's VIN decides; a push without one, or
+ * with a VIN that isn't ours, can't be placed and is dropped rather than written to the wrong car.
+ *
+ * @param vin the VIN the push names, if any
+ * @param vehicles the account's vehicles keyed by upper-case VIN
+ */
+export function routePush<T>(vin: string | undefined, vehicles: ReadonlyMap<string, T>): T | undefined {
+    if (vehicles.size === 1) {
+        return vehicles.values().next().value;
+    }
+    return vin ? vehicles.get(vin.trim().toUpperCase()) : undefined;
+}
+
+/** The VIN a push names: on the envelope (content.vin), else inside its data. */
+export function pushVin(content: Record<string, unknown>, data: Record<string, unknown>): string | undefined {
+    const v = str(content.vin ?? data.vin).trim();
+    return v || undefined;
 }
 
 function isObj(v: unknown): v is Record<string, unknown> {
@@ -42,8 +70,10 @@ function isObj(v: unknown): v is Record<string, unknown> {
 
 export class MqttTelemetry {
     private client: MqttClient | null = null;
-    private lastMsgTs = 0;
+    /** Last push per vehicle: the awake edge (onWake) is per car, not per connection. */
+    private readonly lastMsgTs = new Map<TelemetryHandlers, number>();
     private readonly awakeWindowMs: number;
+    private dropWarned = false;
 
     constructor(
         private readonly opts: {
@@ -58,7 +88,7 @@ export class MqttTelemetry {
             clearTimer: (t: ioBroker.Timeout | undefined) => void;
         },
         private readonly log: Logger,
-        private readonly handlers: TelemetryHandlers,
+        private readonly router: TelemetryRouter,
     ) {
         this.awakeWindowMs = opts.awakeWindowSec * 1000;
     }
@@ -121,7 +151,7 @@ export class MqttTelemetry {
             // Never log the raw topic/tuserId — the topic embeds the tUserId (MQTT username,
             // from which the MQTT password is derived). Mask it.
             this.log.info(`[${mask(tuserId)}] car MQTT connected → subscribing account/msgCenter/msg`);
-            this.handlers.onConnected(true);
+            this.router.onConnected(true);
             client.subscribe(topic, { qos: 1 }, err => {
                 if (err) {
                     this.log.warn(`car MQTT subscribe failed: ${err.message}`);
@@ -130,7 +160,7 @@ export class MqttTelemetry {
         });
         client.on('reconnect', () => this.log.debug(`car MQTT reconnecting… (retry delay ${reconnectMs / 1000}s)`));
         client.on('close', () => {
-            this.handlers.onConnected(false);
+            this.router.onConnected(false);
             // The retry for THIS close was already armed by mqtt from options.reconnectPeriod, so
             // anything set here applies from the next drop onwards — which is exactly right for an
             // attempt that never connected: the delay then grows 10, 20, 40, 80, 120s.
@@ -166,13 +196,27 @@ export class MqttTelemetry {
         const content = isObj(obj) && isObj(obj.content) ? obj.content : isObj(obj) ? obj : {};
         const data = isObj(content.data) ? content.data : {};
         const svc = content.serviceType != null ? str(content.serviceType) : '';
+        const vin = pushVin(content, data);
+        this.log.debug(`push ${svc || '?'} for ${vin ? mask(vin) : 'no VIN'}`);
+        const handlers = this.router.forPush(vin);
+        if (!handlers) {
+            const why = `car MQTT push (${svc || '?'}) ${vin ? `for unknown vehicle ${mask(vin)}` : 'without a VIN'} dropped: with several vehicles it can't be placed`;
+            if (this.dropWarned) {
+                this.log.debug(why);
+            } else {
+                this.dropWarned = true;
+                this.log.warn(`${why} — further occurrences logged at debug level`);
+            }
+            return;
+        }
 
         const now = Date.now();
-        const wasAwake = this.lastMsgTs > 0 && now - this.lastMsgTs < this.awakeWindowMs;
-        this.lastMsgTs = now;
+        const last = this.lastMsgTs.get(handlers) ?? 0;
+        const wasAwake = last > 0 && now - last < this.awakeWindowMs;
+        this.lastMsgTs.set(handlers, now);
 
         if (svc === '1301' && 'lat' in data && 'lon' in data) {
-            this.handlers.onGeo(data);
+            handlers.onGeo(data);
         }
 
         const isConfirmation = 'result' in data || 'seq' in data;
@@ -185,13 +229,13 @@ export class MqttTelemetry {
             }
         }
         if (Object.keys(fields).length) {
-            this.handlers.onFields(fields);
+            handlers.onFields(fields);
         }
         if (isConfirmation) {
-            this.handlers.onConfirmation(data);
+            handlers.onConfirmation(data);
         }
         if (!wasAwake) {
-            this.handlers.onWake();
+            handlers.onWake();
         }
     }
 
