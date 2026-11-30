@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "omoda",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "news": {
       "0.6.0": {
         "en": "Commands sent close together no longer fail with \"car busy\": the next one waits for the car to confirm\nDoors, windows and lock also update from the regular status read, so a parked car shows them\nThe climate switch turns off when the car stops the climate by itself\nAccounts with several cars: live updates now reach the right car",

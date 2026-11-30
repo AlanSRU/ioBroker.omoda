@@ -107,7 +107,7 @@ integration has since moved to **[chery-connect-ha/omoda9-ha](https://github.com
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.6.0 (2026-11-30)
 * (Alan Paris) Two commands sent close together (for example unlock, then climate on) no longer fail with "car busy" (A00082): the next command now waits for the car to confirm the previous one, up to 15 s, instead of a fixed 5 s
 * (Alan Paris) Doors, windows, lock, climate, engine and plug states now also update from the regular status read, not only from the car's live messages, so a parked car that sends none still shows them
 * (Alan Paris) `commands.climateOn` now follows `climate.running`: it turns off when the car stops the climate by itself (end of its run time) or never starts it. After a climate command it waits up to 5 minutes for the car to act before following the report again
@@ -156,15 +156,6 @@ integration has since moved to **[chery-connect-ha/omoda9-ha](https://github.com
 * (Alan Paris) Backend rejections caused by vehicle permissions or a malformed request (A00374/A00554/A00567/A00604/A00643/A00757) no longer count towards the wrong-PIN anti-lockout (upstream 8aa4176)
 * (Alan Paris) Correct state roles for info.model and info.brand; account email marked as protected
 * (Alan Paris) The charging/driving fast-follow poll now self-schedules, so a slow probe can no longer overlap the next one
-
-### 0.1.1 (2026-07-18)
-* (Alan Paris) Security: never log the VIN or MQTT user id in cleartext (masked to a short suffix)
-* (Alan Paris) Fixed a leak of the car MQTT client and polling timers when re-logging in after a session drop
-* (Alan Paris) Added credit to the upstream Home Assistant integration (JackRonan/omoda-jaecoo-ha) in the README and LICENSE
-* (Alan Paris) Added full admin UI translations for all 11 languages
-* (Alan Paris) Config: clearer "Dept ID" help — it must match your account country's dialing code (UK=44, IT=39, …)
-* (Alan Paris) Require Node.js >= 22 and admin >= 7.6.17; enabled automated npm publishing via trusted publishing (OIDC)
-* (Alan Paris) Marked the OTP code as protected; various adapter-checker compliance fixes
 
 [Older changelogs can be found there](CHANGELOG_OLD.md)
 
