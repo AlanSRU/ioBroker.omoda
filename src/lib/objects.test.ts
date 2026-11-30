@@ -7,6 +7,7 @@ import {
     RT_MAP,
     STATES,
     isDegradedFrame,
+    realtimeMayUpdateStatus,
     toDistanceUnit,
     totalRange,
 } from './objects';
@@ -217,6 +218,24 @@ describe('objects/degraded frame and total range', () => {
     it('never writes a total from a degraded frame', () => {
         expect(totalRange({ pureElectricRange: '0', mileageSurplus: '215' }, false)).to.equal(undefined);
         expect(totalRange({ pureElectricRange: '0' }, true)).to.equal(undefined);
+    });
+});
+
+describe('objects/realtime status fields (upstream f4bf0cd)', () => {
+    const push = 1_721_390_000_000;
+
+    it('lets a frame set doors/lock before any push has arrived', () => {
+        expect(realtimeMayUpdateStatus({ doorLock: '0' }, 0)).to.equal(true);
+    });
+
+    it('only lets a frame newer than the last push overwrite it', () => {
+        expect(realtimeMayUpdateStatus({ doorLock: '1', resultTime: String(push + 1000) }, push)).to.equal(true);
+        expect(realtimeMayUpdateStatus({ doorLock: '1', resultTime: String(push - 1000) }, push)).to.equal(false);
+        expect(realtimeMayUpdateStatus({ doorLock: '1' }, push), 'no timestamp, cannot order').to.equal(false);
+    });
+
+    it('never takes status from a placeholder frame', () => {
+        expect(realtimeMayUpdateStatus({ pureElectricRange: '0', doorLock: '0' }, 0)).to.equal(false);
     });
 });
 

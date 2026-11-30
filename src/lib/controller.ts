@@ -13,7 +13,16 @@ import { clampTemperature, chooseAirDuration } from './climate';
 import { CommandRunner, CommandError, schedulePlanParams } from './commands';
 import type { SignParams } from './crypto/sign';
 import type { CertSet } from './certs';
-import { DISTANCE_IDS, GEO_MAP, MQTT_MAP, RT_MAP, isDegradedFrame, totalRange, toDistanceUnit } from './objects';
+import {
+    DISTANCE_IDS,
+    GEO_MAP,
+    MQTT_MAP,
+    RT_MAP,
+    isDegradedFrame,
+    realtimeMayUpdateStatus,
+    totalRange,
+    toDistanceUnit,
+} from './objects';
 import type { RuntimeConfig, Vehicle } from './types';
 import { CLOCK_KEYS, str, telemetryFingerprint } from './util';
 
@@ -53,6 +62,8 @@ export class VehicleController {
     private sessionFailures = 0;
     /** Content fingerprint of the last realtime frame; undefined until the first probe. */
     private lastFingerprint?: string;
+    /** When the last 5A02 push arrived (ms), 0 = none since start; see realtimeMayUpdateStatus. */
+    private lastPushMs = 0;
 
     constructor(
         private readonly adapter: ioBroker.Adapter,
@@ -202,7 +213,7 @@ export class VehicleController {
         }
     }
 
-    private applyFields(fields: Record<string, string>): void {
+    private applyStatus(fields: Record<string, unknown>): void {
         for (const [key, target] of Object.entries(MQTT_MAP)) {
             if (key in fields) {
                 const v = target.conv(fields[key]);
@@ -211,6 +222,11 @@ export class VehicleController {
                 }
             }
         }
+    }
+
+    private applyFields(fields: Record<string, string>): void {
+        this.applyStatus(fields);
+        this.lastPushMs = Date.now();
         // A 5A02 push is the car itself speaking now, never a cloud cache — so it is fresh by
         // definition, unlike the realtime probe (updateFreshness).
         this.set('info.lastUpdate', Date.now());
@@ -253,6 +269,11 @@ export class VehicleController {
             } else if (target.volatile) {
                 this.set(target.id, null); // absent = no longer applicable, not "unchanged"
             }
+        }
+        // Doors/windows/lock etc. ride along in the 5A02 encoding: the only source for a parked
+        // car, but never from a placeholder frame or one older than the last push.
+        if (realtimeMayUpdateStatus(payload, this.lastPushMs)) {
+            this.applyStatus(payload);
         }
         // Total range = electric + petrol range (HA _range_totale); electric-only on a BEV.
         // electricRange() keeps RT_MAP's precedence (dynamicPureElectricRange wins): taking

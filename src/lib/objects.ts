@@ -9,7 +9,7 @@
  * writable state has a role with write=true and a handler in main.onStateChange.
  */
 import type { Vehicle } from './types';
-import { str } from './util';
+import { CLOCK_KEYS, str } from './util';
 
 type StateCommon = ioBroker.StateCommon;
 
@@ -492,6 +492,26 @@ export function totalRange(payload: Record<string, unknown>, isBev: boolean): nu
     }
     const fuel = toNumStrict(payload.mileageSurplus);
     return elec === undefined || fuel === undefined ? undefined : elec + fuel;
+}
+
+/**
+ * Whether a realtime frame may set the status states MQTT_MAP covers (doors, windows, lock,
+ * climate, engine, plug). The realtime read carries those fields in the 5A02 encoding (upstream
+ * f4bf0cd), and for a parked car that publishes nothing it is the only source. But the cloud
+ * answers from cache: a frame older than the car's last push would undo it (a car locked a minute
+ * ago showing unlocked again), and a placeholder frame's zeros would read as "locked".
+ * `lastPushMs` = when the last 5A02 push arrived, 0 = none yet; a frame without a timestamp
+ * can't be ordered against a push, so it only counts before the first one.
+ */
+export function realtimeMayUpdateStatus(payload: Record<string, unknown>, lastPushMs: number): boolean {
+    if (isDegradedFrame(payload)) {
+        return false;
+    }
+    if (lastPushMs === 0) {
+        return true;
+    }
+    const ts = CLOCK_KEYS.map(k => toNumStrict(payload[k])).find(n => n !== undefined);
+    return ts !== undefined && ts > lastPushMs;
 }
 
 /** GPS geo fields (1301 push / realtime) → location states. */
