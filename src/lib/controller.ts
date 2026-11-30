@@ -1,10 +1,11 @@
 /*
- * controller.ts — per-VIN runtime: owns the MQTT telemetry client, the REST probe/wake,
+ * controller.ts — per-VIN runtime: handles the MQTT pushes routed to it (the one connection per
+ * account lives in main.ts), the REST probe/wake,
  * the polling timers, and the command runner. The ioBroker equivalent of coordinator.py,
  * condensed for the MVP scope (read-only telemetry + lock + climate + charge + charge schedule + locate + find car + refresh).
  *
  * Timers use the adapter's framework-managed setInterval/setTimeout so they are tracked and
- * cleared on unload; stop() also clears them explicitly and closes MQTT.
+ * cleared on unload; stop() also clears them explicitly.
  */
 import { EP, TIMING } from './constants';
 import { OmodaClient } from './client';
