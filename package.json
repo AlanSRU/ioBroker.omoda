@@ -50,7 +50,7 @@
     "@iobroker/eslint-config": "^2.3.4",
     "@iobroker/testing": "^6.3.6",
     "@tsconfig/node22": "^22.0.8",
-    "@types/iobroker": "npm:@iobroker/types@^7.2.5",
+    "@types/iobroker": "npm:@iobroker/types@^8.0.2",
     "@types/node": "^22.20.8",
     "rimraf": "^6.1.6",
     "source-map-support": "^0.5.21",
