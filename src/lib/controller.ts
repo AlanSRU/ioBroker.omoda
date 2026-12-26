@@ -54,6 +54,9 @@ export class VehicleController {
     private sessionFailures = 0;
     /** Content fingerprint of the last realtime frame; undefined until the first probe. */
     private lastFingerprint?: string;
+    /** A state write is not awaited: log its failure instead of leaving an unhandled rejection. */
+    private readonly writeFailed = (e: unknown): void =>
+        this.adapter.log.warn(`State write failed: ${(e as Error).message}`);
 
     constructor(
         private readonly adapter: ioBroker.Adapter,
@@ -147,18 +150,21 @@ export class VehicleController {
         if (typeof val === 'number' && DISTANCE_IDS.has(id)) {
             val = toDistanceUnit(val, this.cfg.distanceUnit);
         }
-        void this.adapter.setState(`${this.vehicle.id}.${id}`, { val, ack: true });
+        this.adapter.setState(`${this.vehicle.id}.${id}`, { val, ack: true }).catch(this.writeFailed);
         if (id === 'climate.running' && typeof val === 'boolean') {
             const c = this.lastClimateCmd;
             const sw = climateSwitchFromRunning(val, c && { on: c.on, msAgo: Date.now() - c.at });
             if (sw !== undefined) {
-                void this.adapter.setState(`${this.vehicle.id}.commands.climateOn`, { val: sw, ack: true });
+                this.adapter
+                    .setState(`${this.vehicle.id}.commands.climateOn`, { val: sw, ack: true })
+                    .catch(this.writeFailed);
             }
         }
     }
 
     setOnline(connected: boolean): void {
         this.set('info.online', connected);
+        this.set('info.unreachable', !connected);
     }
 
     /**
@@ -175,13 +181,13 @@ export class VehicleController {
         }
         this.sessionFailures = ok ? 0 : this.sessionFailures + 1;
         if (ok) {
-            void this.adapter.setState('info.connection', { val: true, ack: true });
+            this.adapter.setState('info.connection', { val: true, ack: true }).catch(this.writeFailed);
             this.set('info.sessionStatus', detail || 'Session active');
             return;
         }
         this.adapter.log.debug(`session check failed (${this.sessionFailures}/${SESSION_FAIL_MAX}): ${detail}`);
         if (this.sessionFailures >= SESSION_FAIL_MAX) {
-            void this.adapter.setState('info.connection', { val: false, ack: true });
+            this.adapter.setState('info.connection', { val: false, ack: true }).catch(this.writeFailed);
             this.set('info.sessionStatus', detail);
         }
     }

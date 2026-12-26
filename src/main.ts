@@ -41,6 +41,8 @@ class Omoda extends utils.Adapter {
     private mqtt: MqttTelemetry | null = null;
     private starting = false;
     private unloaded = false;
+    /** A state write is not awaited: log its failure instead of leaving an unhandled rejection. */
+    private readonly writeFailed = (e: unknown): void => this.log.warn(`State write failed: ${(e as Error).message}`);
 
     public constructor(options: Partial<utils.AdapterOptions> = {}) {
         super({ ...options, name: 'omoda' });
@@ -108,7 +110,7 @@ class Omoda extends utils.Adapter {
     }
 
     private async onReady(): Promise<void> {
-        void this.setState('info.connection', false, true);
+        this.setState('info.connection', false, true).catch(this.writeFailed);
         this.runtimeCfg = this.buildConfig();
 
         const dataDir = utils.getAbsoluteInstanceDataDir(this);
@@ -178,7 +180,9 @@ class Omoda extends utils.Adapter {
                     this.controllers.set(v.id, ctrl);
                 }
                 ctrl.start();
-                void this.setState(`${v.id}.info.sessionStatus`, { val: 'Session active', ack: true });
+                this.setState(`${v.id}.info.sessionStatus`, { val: 'Session active', ack: true }).catch(
+                    this.writeFailed,
+                );
             }
             // Re-login: replace the previous connection (the tUserId may have changed).
             await this.mqtt?.close();
@@ -187,7 +191,7 @@ class Omoda extends utils.Adapter {
                 return;
             }
             this.openMqtt(tUserId, certs);
-            void this.setState('info.connection', true, true);
+            this.setState('info.connection', true, true).catch(this.writeFailed);
             this.log.info(`Started ${vehicles.length} vehicle(s): ${vehicles.map(v => mask(v.vin)).join(', ')}`);
         } catch (e) {
             this.log.error(`Startup failed: ${(e as Error).message}`);
@@ -271,14 +275,14 @@ class Omoda extends utils.Adapter {
                     // switch.lock spec polarity: true = open the lock (unlock), false = close it.
                     const open = Boolean(state.val);
                     result = await ctrl.lock(!open);
-                    void this.setState(id, { val: open, ack: true });
+                    this.setState(id, { val: open, ack: true }).catch(this.writeFailed);
                     break;
                 }
                 case 'commands.climateOn': {
                     const t = await this.getStateAsync(`${ctrl.id}.climate.targetTemperature`);
                     const temp = typeof t?.val === 'number' ? t.val : undefined;
                     result = await ctrl.climate(Boolean(state.val), temp);
-                    void this.setState(id, { val: Boolean(state.val), ack: true });
+                    this.setState(id, { val: Boolean(state.val), ack: true }).catch(this.writeFailed);
                     break;
                 }
                 case 'commands.chargeStart':
@@ -286,7 +290,7 @@ class Omoda extends utils.Adapter {
                     if (state.val) {
                         result = await ctrl.charge(rel === 'commands.chargeStart');
                     }
-                    void this.setState(id, { val: false, ack: true });
+                    this.setState(id, { val: false, ack: true }).catch(this.writeFailed);
                     break;
                 case 'commands.chargeSchedule': {
                     const start = await this.getStateAsync(`${ctrl.id}.charging.scheduleStart`);
@@ -299,33 +303,33 @@ class Omoda extends utils.Adapter {
                         start?.val == null ? '00:00' : String(start.val),
                         scheduleMinutes(dur?.val),
                     );
-                    void this.setState(id, { val: Boolean(state.val), ack: true });
+                    this.setState(id, { val: Boolean(state.val), ack: true }).catch(this.writeFailed);
                     break;
                 }
                 case 'commands.locate':
                     if (state.val) {
                         result = await ctrl.locate();
                     }
-                    void this.setState(id, { val: false, ack: true });
+                    this.setState(id, { val: false, ack: true }).catch(this.writeFailed);
                     break;
                 case 'commands.findCar':
                     if (state.val) {
                         result = await ctrl.findCar();
                     }
-                    void this.setState(id, { val: false, ack: true });
+                    this.setState(id, { val: false, ack: true }).catch(this.writeFailed);
                     break;
                 case 'commands.refreshStatus':
                     if (state.val) {
                         await ctrl.wakeAndProbe();
                         result = 'Full status refreshed';
                     }
-                    void this.setState(id, { val: false, ack: true });
+                    this.setState(id, { val: false, ack: true }).catch(this.writeFailed);
                     break;
                 case 'climate.targetTemperature':
                 case 'charging.scheduleStart':
                 case 'charging.scheduleDuration':
                     // Setpoints only — applied on the next climate ON / chargeSchedule.
-                    void this.setState(id, { val: state.val, ack: true });
+                    this.setState(id, { val: state.val, ack: true }).catch(this.writeFailed);
                     return;
                 default:
                     return;
@@ -425,7 +429,7 @@ class Omoda extends utils.Adapter {
                 this.controllers.clear();
                 await this.mqtt?.close();
                 this.mqtt = null;
-                void this.setState('info.connection', false, true);
+                this.setState('info.connection', false, true).catch(this.writeFailed);
             } catch (e) {
                 this.log.debug(`unload error: ${(e as Error).message}`);
             } finally {

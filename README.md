@@ -108,7 +108,9 @@ integration has since moved to **[chery-connect-ha/omoda9-ha](https://github.com
     ### **WORK IN PROGRESS**
 -->
 ### **WORK IN PROGRESS**
-* (Alan Paris) Updated dependencies (mqtt, axios, adapter-core, and jimp 2 for the login captcha); no change in behaviour
+* (Alan Paris) New state `<VIN>.info.unreachable` (role `indicator.maintenance.unreach`, true when the car is not reachable), the inverse of `info.online`. The `indicator.reachable` role of `info.online` is deprecated in ioBroker; `info.online` stays so existing scripts keep working
+* (Alan Paris) A state write that fails (for example while the instance is stopping) is now logged as a warning instead of becoming an unhandled rejection, which could stop the instance
+* (Alan Paris) Updated dependencies (mqtt, axios, adapter-core, and jimp 2 for the login captcha)
 
 ### 0.6.0 (2026-11-30)
 * (Alan Paris) Two commands sent close together (for example unlock, then climate on) no longer fail with "car busy" (A00082): the next command now waits for the car to confirm the previous one, up to 15 s, instead of a fixed 5 s

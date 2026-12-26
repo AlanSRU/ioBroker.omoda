@@ -3,18 +3,18 @@
     "name": "omoda",
     "version": "0.6.0",
     "news": {
-      "0.6.1": {
-        "en": "Updated dependencies (mqtt, axios, adapter-core, jimp 2); no change in behaviour",
-        "de": "Abhängigkeiten aktualisiert (mqtt, axios, adapter-core, jimp 2); keine Verhaltensänderung",
-        "ru": "Обновлены зависимости (mqtt, axios, adapter-core, jimp 2); поведение не изменилось",
-        "pt": "Dependências atualizadas (mqtt, axios, adapter-core, jimp 2); sem alteração de comportamento",
-        "nl": "Afhankelijkheden bijgewerkt (mqtt, axios, adapter-core, jimp 2); geen gedragswijziging",
-        "fr": "Dépendances mises à jour (mqtt, axios, adapter-core, jimp 2) ; aucun changement de comportement",
-        "it": "Dipendenze aggiornate (mqtt, axios, adapter-core, jimp 2); nessuna modifica del comportamento",
-        "es": "Dependencias actualizadas (mqtt, axios, adapter-core, jimp 2); sin cambios de comportamiento",
-        "pl": "Zaktualizowano zależności (mqtt, axios, adapter-core, jimp 2); bez zmian w działaniu",
-        "uk": "Оновлено залежності (mqtt, axios, adapter-core, jimp 2); поведінка не змінилася",
-        "zh-cn": "更新依赖项（mqtt、axios、adapter-core、jimp 2）；行为无变化"
+      "0.7.0": {
+        "en": "New state info.unreachable (true when the car is not reachable), the replacement for the deprecated reachable role; info.online stays\nA failed state write is now logged and can no longer stop the instance\nUpdated dependencies (mqtt, axios, adapter-core, jimp 2)",
+        "de": "Neuer Datenpunkt info.unreachable (true, wenn das Auto nicht erreichbar ist) als Ersatz für die veraltete Rolle reachable; info.online bleibt\nEin fehlgeschlagener Schreibvorgang wird jetzt protokolliert und kann die Instanz nicht mehr stoppen\nAbhängigkeiten aktualisiert (mqtt, axios, adapter-core, jimp 2)",
+        "ru": "Новое состояние info.unreachable (true, если автомобиль недоступен) вместо устаревшей роли reachable; info.online остаётся\nОшибка записи состояния теперь записывается в журнал и больше не может остановить экземпляр\nОбновлены зависимости (mqtt, axios, adapter-core, jimp 2)",
+        "pt": "Novo estado info.unreachable (true quando o carro não está acessível), substituto da função obsoleta reachable; info.online mantém-se\nUma falha ao escrever um estado é agora registada e já não pode parar a instância\nDependências atualizadas (mqtt, axios, adapter-core, jimp 2)",
+        "nl": "Nieuwe status info.unreachable (true als de auto niet bereikbaar is), ter vervanging van de verouderde rol reachable; info.online blijft\nEen mislukte statusschrijfactie wordt nu gelogd en kan de instantie niet meer stoppen\nAfhankelijkheden bijgewerkt (mqtt, axios, adapter-core, jimp 2)",
+        "fr": "Nouvel état info.unreachable (true lorsque la voiture est injoignable), qui remplace le rôle obsolète reachable ; info.online est conservé\nUn échec d'écriture d'état est désormais journalisé et ne peut plus arrêter l'instance\nDépendances mises à jour (mqtt, axios, adapter-core, jimp 2)",
+        "it": "Nuovo stato info.unreachable (true quando l'auto non è raggiungibile), in sostituzione del ruolo obsoleto reachable; info.online resta\nUna scrittura di stato non riuscita ora viene registrata e non può più arrestare l'istanza\nDipendenze aggiornate (mqtt, axios, adapter-core, jimp 2)",
+        "es": "Nuevo estado info.unreachable (true cuando el coche no está accesible), sustituto del rol obsoleto reachable; info.online se mantiene\nUn fallo al escribir un estado ahora se registra y ya no puede detener la instancia\nDependencias actualizadas (mqtt, axios, adapter-core, jimp 2)",
+        "pl": "Nowy stan info.unreachable (true, gdy samochód jest nieosiągalny) zastępujący przestarzałą rolę reachable; info.online pozostaje\nNieudany zapis stanu jest teraz logowany i nie może już zatrzymać instancji\nZaktualizowano zależności (mqtt, axios, adapter-core, jimp 2)",
+        "uk": "Новий стан info.unreachable (true, коли автомобіль недоступний) замість застарілої ролі reachable; info.online залишається\nПомилка запису стану тепер записується в журнал і більше не може зупинити екземпляр\nОновлено залежності (mqtt, axios, adapter-core, jimp 2)",
+        "zh-cn": "新增状态 info.unreachable（车辆不可达时为 true），取代已弃用的 reachable 角色；info.online 保留\n状态写入失败现在会记录到日志，不会再导致实例停止\n更新依赖项（mqtt、axios、adapter-core、jimp 2）"
       },
       "0.6.0": {
         "en": "Commands sent close together no longer fail with \"car busy\": the next one waits for the car to confirm\nDoors, windows and lock also update from the regular status read, so a parked car shows them\nThe climate switch turns off when the car stops the climate by itself\nAccounts with several cars: live updates now reach the right car",

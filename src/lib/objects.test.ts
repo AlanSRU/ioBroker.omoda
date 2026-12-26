@@ -34,6 +34,7 @@ const ROLE_RULES: Record<string, RoleRule> = {
     indicator: { types: ['boolean'], read: true, write: false },
     'indicator.alarm': { types: ['boolean'], read: true, write: false },
     'indicator.reachable': { types: ['boolean'], read: true, write: false },
+    'indicator.maintenance.unreach': { types: ['boolean'], read: true, write: false },
     'info.model': { types: ['string'], read: true, write: false },
     'info.name': { types: ['string'], read: true },
     'level.temperature': { types: ['number'], read: true, write: true },

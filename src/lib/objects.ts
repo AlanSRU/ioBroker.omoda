@@ -45,6 +45,18 @@ export const STATES: StateDef[] = [
         id: 'info.online',
         common: { name: 'Vehicle online (MQTT)', type: 'boolean', role: 'indicator.reachable', ...ro() },
     },
+    // indicator.reachable is deprecated; this is its replacement (true = NOT reachable), the inverse of
+    // info.online. info.online stays for existing scripts and visualisations.
+    {
+        id: 'info.unreachable',
+        common: {
+            name: 'Vehicle unreachable (MQTT)',
+            type: 'boolean',
+            role: 'indicator.maintenance.unreach',
+            def: true,
+            ...ro(),
+        },
+    },
     { id: 'info.name', common: { name: 'Name', type: 'string', role: 'info.name', ...ro() } },
     { id: 'info.model', common: { name: 'Model', type: 'string', role: 'info.model', ...ro() } },
     { id: 'info.brand', common: { name: 'Brand', type: 'string', role: 'text', ...ro() } },
@@ -520,6 +532,7 @@ export async function ensureObjects(
     distanceUnit: 'km' | 'mi' = 'km',
 ): Promise<void> {
     const vin = vehicle.id; // sanitized id segment; real VIN kept in native for reference
+    const writeFailed = (e: unknown): void => adapter.log.warn(`State write failed: ${(e as Error).message}`);
     await adapter.setObjectNotExistsAsync(vin, {
         type: 'device',
         common: { name: vehicle.name || vehicle.model || `Omoda ${vin}` },
@@ -580,24 +593,24 @@ export async function ensureObjects(
             common: patch,
         });
         if (vehicle.climateMinTemp != null) {
-            void adapter.setState(`${vin}.climate.minTemp`, { val: vehicle.climateMinTemp, ack: true });
+            adapter.setState(`${vin}.climate.minTemp`, { val: vehicle.climateMinTemp, ack: true }).catch(writeFailed);
         }
         if (vehicle.climateMaxTemp != null) {
-            void adapter.setState(`${vin}.climate.maxTemp`, { val: vehicle.climateMaxTemp, ack: true });
+            adapter.setState(`${vin}.climate.maxTemp`, { val: vehicle.climateMaxTemp, ack: true }).catch(writeFailed);
         }
     }
 
     // Seed identity states.
     if (vehicle.name) {
-        void adapter.setState(`${vin}.info.name`, { val: vehicle.name, ack: true });
+        adapter.setState(`${vin}.info.name`, { val: vehicle.name, ack: true }).catch(writeFailed);
     }
     if (vehicle.model) {
-        void adapter.setState(`${vin}.info.model`, { val: vehicle.model, ack: true });
+        adapter.setState(`${vin}.info.model`, { val: vehicle.model, ack: true }).catch(writeFailed);
     }
     if (vehicle.brand) {
-        void adapter.setState(`${vin}.info.brand`, { val: vehicle.brand, ack: true });
+        adapter.setState(`${vin}.info.brand`, { val: vehicle.brand, ack: true }).catch(writeFailed);
     }
     if (vehicle.powerType != null) {
-        void adapter.setState(`${vin}.info.powerType`, { val: vehicle.powerType, ack: true });
+        adapter.setState(`${vin}.info.powerType`, { val: vehicle.powerType, ack: true }).catch(writeFailed);
     }
 }
