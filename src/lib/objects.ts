@@ -559,7 +559,7 @@ export async function ensureObjects(
         }
         await adapter.extendObjectAsync(`${vin}.${st.id}`, {
             type: 'state',
-            common: { ...st.common, def, unit } as StateCommon,
+            common: { ...st.common, def, unit },
             native: {},
         });
     }
