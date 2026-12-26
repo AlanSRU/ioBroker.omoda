@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "omoda",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "news": {
       "0.7.0": {
         "en": "New state info.unreachable (true when the car is not reachable), the replacement for the deprecated reachable role; info.online stays\nA failed state write is now logged and can no longer stop the instance\nUpdated dependencies (mqtt, axios, adapter-core, jimp 2)",
@@ -93,19 +93,6 @@
         "pl": "Bezpieczeństwo: nigdy nie rejestruj numeru VIN ani identyfikatora użytkownika MQTT w postaci zwykłego tekstu (zamaskowanego krótkim sufiksem)\nNaprawiono wyciek danych klienta MQTT i liczników sondowania podczas ponownego logowania po przerwaniu sesji\nDodano informacje o integracji z Home Assistant (JackRonan/omoda-jaecoo-ha) w plikach README i LICENCJI\nDodano pełne tłumaczenia interfejsu administratora dla wszystkich 11 języków\nKonfiguracja: bardziej przejrzysta pomoc dotycząca „ID działu” — musi być zgodny z kodem kierunkowym kraju, w którym jest zarejestrowane Twoje konto (UK=44, IT=39, …)\nWymagane Node.js ≥ 22 i administrator ≥ 7.6.17; włączono automatyczne publikowanie npm za pośrednictwem zaufanego publikowania (OIDC)\nOznaczono kod OTP jako chroniony; różne poprawki zgodności z programem sprawdzającym adaptery",
         "uk": "Безпека: ніколи не реєструйте VIN або ідентифікатор користувача MQTT у відкритому тексті (замаскуваний коротким суфіксом)\nВиправлено витік MQTT-клієнта автомобіля та таймерів опитування під час повторного входу після переривання сеансу.\nДодано згадку про інтеграцію Home Assistant з головною версією (JackRonan/omoda-jaecoo-ha) у файлі README та ЛІЦЕНЗІЇ\nДодано повний переклад інтерфейсу адміністратора для всіх 11 мов\nКонфігурація: чіткіша довідка щодо «Ідентифікатора відділу» — він має відповідати коду країни вашого облікового запису (UK=44, IT=39 тощо)\nПотрібно Node.js >= 22 та admin >= 7.6.17; увімкнено автоматичну публікацію npm через довірену публікацію (OIDC)\nКод OTP позначено як захищений; різні виправлення відповідності перевірки адаптерів",
         "zh-cn": "安全措施：绝不以明文形式记录车辆识别码 (VIN) 或 MQTT 用户 ID（应使用短后缀进行掩码处理）。\n修复了会话断开后重新登录时，车载 MQTT 客户端和轮询定时器的泄漏问题\n在 README 和 LICENSE 文件中添加了对上游 Home Assistant 集成（JackRonan/omoda-jaecoo-ha）的致谢。\n新增全部 11 种语言的完整管理界面翻译\n配置：更清晰的“部门 ID”帮助——它必须与您帐户所在国家/地区的拨号代码匹配（英国=44，意大利=39，……）\n需要 Node.js 版本 >= 22 和 admin 版本 >= 7.6.17；已启用通过可信发布 (OIDC) 实现的 npm 自动发布。\n已将 OTP 代码标记为受保护；修复了各种适配器检查器合规性问题"
-      },
-      "0.1.0": {
-        "en": "initial release",
-        "de": "Erstveröffentlichung",
-        "ru": "первоначальный релиз",
-        "pt": "lançamento inicial",
-        "nl": "eerste release",
-        "fr": "version initiale",
-        "it": "rilascio iniziale",
-        "es": "lanzamiento inicial",
-        "pl": "wydanie początkowe",
-        "uk": "початковий випуск",
-        "zh-cn": "初始版本"
       }
     },
     "titleLang": {
