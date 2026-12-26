@@ -3,6 +3,19 @@
     "name": "omoda",
     "version": "0.6.0",
     "news": {
+      "0.6.1": {
+        "en": "Updated dependencies (mqtt, axios, adapter-core, jimp 2); no change in behaviour",
+        "de": "Abhängigkeiten aktualisiert (mqtt, axios, adapter-core, jimp 2); keine Verhaltensänderung",
+        "ru": "Обновлены зависимости (mqtt, axios, adapter-core, jimp 2); поведение не изменилось",
+        "pt": "Dependências atualizadas (mqtt, axios, adapter-core, jimp 2); sem alteração de comportamento",
+        "nl": "Afhankelijkheden bijgewerkt (mqtt, axios, adapter-core, jimp 2); geen gedragswijziging",
+        "fr": "Dépendances mises à jour (mqtt, axios, adapter-core, jimp 2) ; aucun changement de comportement",
+        "it": "Dipendenze aggiornate (mqtt, axios, adapter-core, jimp 2); nessuna modifica del comportamento",
+        "es": "Dependencias actualizadas (mqtt, axios, adapter-core, jimp 2); sin cambios de comportamiento",
+        "pl": "Zaktualizowano zależności (mqtt, axios, adapter-core, jimp 2); bez zmian w działaniu",
+        "uk": "Оновлено залежності (mqtt, axios, adapter-core, jimp 2); поведінка не змінилася",
+        "zh-cn": "更新依赖项（mqtt、axios、adapter-core、jimp 2）；行为无变化"
+      },
       "0.6.0": {
         "en": "Commands sent close together no longer fail with \"car busy\": the next one waits for the car to confirm\nDoors, windows and lock also update from the regular status read, so a parked car shows them\nThe climate switch turns off when the car stops the climate by itself\nAccounts with several cars: live updates now reach the right car",
         "de": "Kurz nacheinander gesendete Befehle scheitern nicht mehr mit \"Auto beschäftigt\": der nächste wartet auf die Bestätigung des Autos\nTüren, Fenster und Verriegelung werden auch beim regelmäßigen Statusabruf aktualisiert, auch bei geparktem Auto\nDer Klimaschalter geht aus, wenn das Auto die Klimatisierung selbst beendet\nKonten mit mehreren Autos: Live-Aktualisierungen kommen jetzt beim richtigen Auto an",

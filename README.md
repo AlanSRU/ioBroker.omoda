@@ -107,6 +107,9 @@ integration has since moved to **[chery-connect-ha/omoda9-ha](https://github.com
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (Alan Paris) Updated dependencies (mqtt, axios, adapter-core, and jimp 2 for the login captcha); no change in behaviour
+
 ### 0.6.0 (2026-11-30)
 * (Alan Paris) Two commands sent close together (for example unlock, then climate on) no longer fail with "car busy" (A00082): the next command now waits for the car to confirm the previous one, up to 15 s, instead of a fixed 5 s
 * (Alan Paris) Doors, windows, lock, climate, engine and plug states now also update from the regular status read, not only from the car's live messages, so a parked car that sends none still shows them
