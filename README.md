@@ -150,7 +150,7 @@ integration has since moved to **[chery-connect-ha/omoda9-ha](https://github.com
 ## License
 MIT License
 
-Copyright (c) 2026 Alan Paris <alan.paris@scottish.rugby>
+Copyright (c) 2026-2027 Alan Paris <alan.paris@scottish.rugby>
 
 Portions Copyright (c) 2026 Caslinovich and the omoda-jaecoo-ha contributors (JackRonan),
 ported from https://github.com/JackRonan/omoda-jaecoo-ha (MIT) and retained under its terms.
